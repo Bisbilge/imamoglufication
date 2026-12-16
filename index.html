@@ -19,6 +19,8 @@
   button:disabled { opacity:.45; cursor:default; }
   select { font:inherit; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; }
   input[type=file] { display:none; }
+  .keep { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:600; }
+  .keep b { min-width:2ch; color:var(--red); }
   .stage { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   @media (max-width:700px) { .stage { grid-template-columns:1fr; } }
   .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
@@ -47,6 +49,9 @@
       <option value="256">Yüksek (256 px)</option>
       <option value="320">Çok yüksek (320 px)</option>
     </select>
+    <label class="keep" title="Yüksek değerde pikseller orijinal yerlerine yakın kalır, ilk fotoğraf daha çok seçilir">
+      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="60"> <b id="keepv">60</b>
+    </label>
     <button id="go" class="primary" disabled>Dönüştür</button>
     <button id="replay" disabled>Tekrar oynat</button>
     <button id="dl" disabled>İndir</button>
@@ -126,28 +131,47 @@ async function transform() {
   const W = +$('res').value, H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
   const S = pixelsOf(sourceImg, W, H, true), T = pixelsOf(targetImg, W, H, false);
 
-  // 1) Rank-match by brightness: k-th darkest source pixel goes to k-th darkest target spot.
+  const keep = +$('keep').value / 100;
+  // Position penalty: higher "keep" makes pixels prefer staying near where they started.
+  const lambda = keep === 0 ? 0 : 400000 * 0.12 * Math.pow(10, keep) / (W * W);
+  const dist = (s, t) => {
+    const a = s * 4, b = t * 4;
+    const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
+    let c = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    if (lambda) { const dx = s % W - t % W, dy = ((s / W) | 0) - ((t / W) | 0); c += lambda * (dx * dx + dy * dy); }
+    return c;
+  };
+
+  // 1) Starting point: either rank-match by brightness (k-th darkest source pixel goes to
+  //    k-th darkest target spot), or, when pixels should stay near home, leave each where it is.
   status.textContent = 'Pikseller sıralanıyor…'; await tick();
   const sl = new Float32Array(N), tl = new Float32Array(N);
   for (let i = 0; i < N; i++) { sl[i] = lum(S, i * 4); tl[i] = lum(T, i * 4); }
   const sOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => sl[a] - sl[b]);
   const tOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => tl[a] - tl[b]);
-  const assign = new Int32Array(N); // target index -> source index
+  let assign = new Int32Array(N); // target index -> source index
   for (let k = 0; k < N; k++) assign[tOrd[k]] = sOrd[k];
+  const ident = Int32Array.from({ length: N }, (_, i) => i);
+  if (lambda) assign = ident;
 
-  // 2) Refine with local swaps that reduce full RGB color error.
-  const dist = (s, t) => {
-    const a = s * 4, b = t * 4;
-    const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
-    return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-  };
-  const iters = N * 60, chunk = 200000, win = Math.max(64, N >> 5);
+  // 2) Refine with swaps that lower the cost: half between spots of similar brightness,
+  //    half between spots that are close together in the picture.
+  const iters = N * (lambda ? 120 : 60), chunk = 200000, win = Math.max(64, N >> 5);
+  const R = Math.max(3, Math.round(W * (0.03 + 0.25 * (1 - keep))));
   for (let done = 0; done < iters; done += chunk) {
     for (let n = 0; n < chunk; n++) {
-      const k = (Math.random() * N) | 0;
-      let m = k + (((Math.random() * 2 - 1) * win) | 0);
-      if (m < 0 || m >= N || m === k) continue;
-      const i = tOrd[k], j = tOrd[m], a = assign[i], b = assign[j];
+      let i, j;
+      if (n & 1) {
+        const k = (Math.random() * N) | 0, m = k + (((Math.random() * 2 - 1) * win) | 0);
+        if (m < 0 || m >= N || m === k) continue;
+        i = tOrd[k]; j = tOrd[m];
+      } else {
+        i = (Math.random() * N) | 0;
+        const x = i % W + (((Math.random() * 2 - 1) * R) | 0), y = ((i / W) | 0) + (((Math.random() * 2 - 1) * R) | 0);
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        j = y * W + x; if (j === i) continue;
+      }
+      const a = assign[i], b = assign[j];
       if (dist(b, i) + dist(a, j) < dist(a, i) + dist(b, j)) { assign[i] = b; assign[j] = a; }
     }
     status.textContent = `Pikseller yerleştiriliyor… %${Math.min(100, Math.round((done + chunk) / iters * 100))}`;
@@ -193,6 +217,7 @@ function play() {
 }
 
 $('go').onclick = transform;
+$('keep').oninput = e => $('keepv').textContent = e.target.value;
 $('replay').onclick = play;
 $('dl').onclick = () => {
   const scale = Math.max(1, Math.round(1024 / out.width));
