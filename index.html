@@ -43,7 +43,7 @@
 <body>
 <header>
   <h1>İmamoğlu<span>fication</span></h1>
-  <p>Bir fotoğraf yükle. Pikseller silinmez, renkleri değişmez; sadece yer değiştirerek İmamoğlu portresine akar. Çizim modunda pikseller senin çizdiğin şekle akar.</p>
+  <p>Bir fotoğraf yükle. Pikseller silinmez, renkleri değişmez; sadece yer değiştirerek İmamoğlu portresine akar. Fotoğrafta bir yüz varsa iki yüz hizalanır ve birbirine karışır. Çizim modunda pikseller senin çizdiğin şekle akar.</p>
 </header>
 <main>
   <div class="controls">
@@ -56,7 +56,7 @@
       <option value="256">Çok yüksek (256 px)</option>
     </select>
     <label class="pill" title="Yüksek değerde pikseller orijinal yerlerine yakın kalır, ilk fotoğraf daha çok seçilir. Dönüşüm sırasında da değiştirilebilir.">
-      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="40"> <b id="keepv">40</b>
+      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="50"> <b id="keepv">50</b>
     </label>
     <button id="go" class="primary" disabled>Dönüştür</button>
     <button id="replay" disabled>Tekrar oynat</button>
@@ -111,11 +111,119 @@ function pixelsOf(img, W, H, cover) {
   return g.getImageData(0, 0, W, H).data;
 }
 
+// ---------------------------------------------------------------------------
+// Face alignment: find the face in both pictures (MediaPipe face detector, run
+// locally) and move/scale/rotate the uploaded photo so its eyes, nose and mouth
+// land on İmamoğlu's. Then pixels of the uploaded face start out on his face.
+// ---------------------------------------------------------------------------
+let detectorP = null, targetFaceP = null;
+function getDetector() {
+  if (!detectorP) detectorP = (async () => {
+    const v = await import('./vendor/mediapipe/vision_bundle.mjs');
+    const files = await v.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+    return v.FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: './models/blaze_face_short_range.tflite', delegate: 'CPU' },
+      runningMode: 'IMAGE', minDetectionConfidence: 0.5,
+    });
+  })();
+  return detectorP;
+}
+
+// Returns [rightEye, leftEye, noseTip, mouth] in image pixels, or null.
+async function findFace(img) {
+  const det = await getDetector();
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  // The detector is tuned for close-up faces, so also look inside smaller crops.
+  const crops = [[0, 0, iw, ih]];
+  for (const f of [0.6, 0.35]) {
+    const cw = iw * f, ch = ih * f;
+    for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++)
+      crops.push([(iw - cw) * gx / 2, (ih - ch) * gy / 2, cw, ch]);
+  }
+  let best = null;
+  for (const [x, y, w, h] of crops) {
+    const c = document.createElement('canvas'), k = Math.min(1, 640 / Math.max(w, h));
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+    const full = w === iw && h === ih;
+    for (const d of det.detect(c).detections) {
+      const size = d.boundingBox.width / k, score = d.categories[0]?.score ?? 0;
+      const pts = d.keypoints.slice(0, 4).map(p => ({ x: x + p.x * w, y: y + p.y * h }));
+      if (score < (full ? 0.6 : 0.8) || !looksLikeFace(pts)) continue;
+      if (!best || size * score > best.rank) best = { rank: size * score, pts };
+    }
+    if (best && w === iw && h === ih) break; // found on the full image, no need to search crops
+  }
+  return best && best.pts;
+}
+
+// Eyes side by side, nose below them, mouth below the nose: rejects spoons and the like.
+function looksLikeFace([re, le, no, mo]) {
+  const ex = le.x - re.x, ey = le.y - re.y, d = Math.hypot(ex, ey);
+  if (d < 4 || Math.abs(Math.atan2(ey, ex)) > 0.7) return false;
+  const cx = (re.x + le.x) / 2, cy = (re.y + le.y) / 2;
+  const along = p => ((p.x - cx) * ex + (p.y - cy) * ey) / d, down = p => ((p.y - cy) * ex - (p.x - cx) * ey) / d;
+  const nd = down(no), md = down(mo);
+  return Math.abs(along(no)) < 0.45 * d && Math.abs(along(mo)) < 0.45 * d &&
+    nd > 0.15 * d && nd < 1.1 * d && md > nd + 0.1 * d && md < 1.8 * d;
+}
+
+// Least-squares similarity transform (scale + rotation + shift) taking points p onto q.
+function similarity(p, q) {
+  const n = p.length; let pxm = 0, pym = 0, qxm = 0, qym = 0;
+  for (let i = 0; i < n; i++) { pxm += p[i].x / n; pym += p[i].y / n; qxm += q[i].x / n; qym += q[i].y / n; }
+  let a = 0, b = 0, d = 0;
+  for (let i = 0; i < n; i++) {
+    const x = p[i].x - pxm, y = p[i].y - pym, u = q[i].x - qxm, v = q[i].y - qym;
+    a += x * u + y * v; b += x * v - y * u; d += x * x + y * y;
+  }
+  a /= d; b /= d;
+  return { a, b, tx: qxm - (a * pxm - b * pym), ty: qym - (b * pxm + a * pym) };
+}
+
+// Draws the photo transformed so its face sits on the portrait's face. Spots that
+// fall outside the photo are filled with its mirror image instead of staying empty.
+function alignedPixels(img, W, H, M) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const sc = Math.hypot(M.a, M.b);
+  // Pre-shrink the photo to about the grid's scale so sampling it stays smooth.
+  const k = Math.min(1, sc * 1.5), cw = Math.max(1, Math.round(iw * k)), ch = Math.max(1, Math.round(ih * k));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high'; cg.drawImage(img, 0, 0, cw, ch);
+  const src = cg.getImageData(0, 0, cw, ch).data, d = new Uint8ClampedArray(W * H * 4);
+  const det = M.a * M.a + M.b * M.b;
+  const reflect = (v, n) => { const p = 2 * n; v = ((v % p) + p) % p; return v < n ? v : p - 1 - v; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    // Inverse of [a -b; b a]·p + t
+    const u = x + 0.5 - M.tx, v = y + 0.5 - M.ty;
+    const sx = (M.a * u + M.b * v) / det, sy = (-M.b * u + M.a * v) / det;
+    const px = reflect(Math.floor(sx * k), cw), py = reflect(Math.floor(sy * k), ch);
+    const i = (y * W + x) * 4, j = (py * cw + px) * 4;
+    d[i] = src[j]; d[i + 1] = src[j + 1]; d[i + 2] = src[j + 2]; d[i + 3] = 255;
+  }
+  return d;
+}
+
+async function sourcePixels(W, H) {
+  try {
+    status.textContent = 'Yüzler aranıyor…';
+    if (!targetFaceP) targetFaceP = findFace(targetImg);
+    const [tf, sf] = await Promise.all([targetFaceP, sourceFace ?? (sourceFace = findFace(sourceImg))]);
+    if (tf && sf) {
+      const k = W / targetImg.width, M = similarity(sf, tf.map(p => ({ x: p.x * k, y: p.y * k })));
+      const d = alignedPixels(sourceImg, W, H, M);
+      if (d) return { pixels: d, face: true };
+    }
+  } catch (e) { console.warn('Yüz algılama çalışmadı:', e); }
+  return { pixels: pixelsOf(sourceImg, W, H, true), face: false };
+}
+let sourceFace = null;
+
 function setSource(file) {
   if (!file || !file.type.startsWith('image/')) return;
   const url = URL.createObjectURL(file);
   loadImage(url).then(img => {
-    sourceImg = img;
+    sourceImg = img; sourceFace = null;
     const drop = $('drop'); drop.innerHTML = '';
     const p = new Image(); p.src = url; drop.appendChild(p);
     if (targetImg) $('go').disabled = false;
@@ -141,12 +249,11 @@ window.addEventListener('paste', e => {
 // ---------------------------------------------------------------------------
 function keepToLambda(W) {
   const keep = +$('keep').value / 100;
-  return keep === 0 ? 0 : 400000 * 0.12 * Math.pow(10, keep) / (W * W);
+  return keep === 0 ? 0 : 6e7 * Math.pow(1000, keep - 1) / (W * W);
 }
 
-function createSim(W) {
+function createSim(W, S) {
   const H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
-  const S = pixelsOf(sourceImg, W, H, true);
   const T = pixelsOf(targetImg, W, H, false); // editable in draw mode
   const portrait = T.slice();
   const col = new Uint32Array(N); col.set(new Uint32Array(S.buffer));
@@ -180,11 +287,13 @@ function sortTargets(s) {
   s.ordDirty = false;
 }
 
-// Cost of putting particle p on spot t.
+// Cost of putting particle p on spot t. Brightness counts much more than hue, so a
+// face can keep its own skin tone while taking on the portrait's light and shadow.
 function cost(s, p, t) {
   const a = p * 4, b = t * 4, S = s.S, T = s.T;
   const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
-  let c = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+  const dl = 0.299 * dr + 0.587 * dg + 0.114 * db, cr = dr - dl, cb = db - dl;
+  let c = 8 * dl * dl + cr * cr + cb * cb;
   if (s.lambda) { const dx = s.sx[p] - s.sx[t], dy = s.sy[p] - s.sy[t]; c += s.lambda * (dx * dx + dy * dy); }
   return c;
 }
@@ -286,10 +395,18 @@ function frame(s) {
   else ['replay', 'dl'].forEach(id => $(id).disabled = false);
 }
 
-function start() {
+let starting = 0;
+async function start() {
   if (!sourceImg || !targetImg) return;
-  if (sim) { cancelAnimationFrame(sim.raf); sim.raf = 0; }
-  sim = createSim(+$('res').value);
+  const run = ++starting;
+  if (sim) { cancelAnimationFrame(sim.raf); sim.raf = 0; sim = null; }
+  $('go').disabled = true;
+  const W = +$('res').value, H = Math.round(W * targetImg.height / targetImg.width);
+  const src = await sourcePixels(W, H);
+  $('go').disabled = false;
+  if (run !== starting) return;
+  if (!src.face) { status.textContent = 'Fotoğrafta yüz bulunamadı, yüz hizalaması olmadan dönüştürülüyor.'; await new Promise(r => setTimeout(r, 1200)); }
+  sim = createSim(W, src.pixels);
   sim.holdUntil = performance.now() + 700; // show the original photo first
   ['replay', 'draw', 'dl'].forEach(id => $(id).disabled = false);
   wake(sim);
