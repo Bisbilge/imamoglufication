@@ -11,22 +11,28 @@
   header { text-align:center; padding:28px 16px 8px; }
   h1 { margin:0; font-size:clamp(28px,5vw,44px); letter-spacing:-.02em; }
   h1 span { color:var(--red); }
-  header p { margin:8px auto 0; color:var(--muted); max-width:560px; line-height:1.5; }
+  header p { margin:8px auto 0; color:var(--muted); max-width:600px; line-height:1.5; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
-  .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:12px 0 18px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:12px 0 14px; }
   button, label.btn { font:inherit; font-weight:600; border:0; border-radius:10px; padding:11px 18px; cursor:pointer; background:var(--ink); color:#fff; }
   button.primary { background:var(--red); }
+  button.on { background:var(--red); }
   button:disabled { opacity:.45; cursor:default; }
   select { font:inherit; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; }
   input[type=file] { display:none; }
-  .keep { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:600; }
-  .keep b { min-width:2ch; color:var(--red); }
+  .pill { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:600; }
+  .pill b { min-width:2ch; color:var(--red); }
+  .pill input[type=color] { width:34px; height:30px; border:0; padding:0; background:none; cursor:pointer; }
+  #drawbar { display:none; }
+  #drawbar.show { display:flex; }
   .stage { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   @media (max-width:700px) { .stage { grid-template-columns:1fr; } }
   .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
   .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:2px 0 10px; }
   .frame { position:relative; width:100%; aspect-ratio:600/567; background:#fff; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
-  .frame canvas, .frame img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+  .frame canvas, .frame img { width:100%; height:100%; object-fit:contain; }
+  #out { touch-action:none; }
+  #out.drawing { cursor:crosshair; }
   #drop { border:2px dashed var(--line); color:var(--muted); cursor:pointer; }
   #drop.over { border-color:var(--red); color:var(--red); }
   #drop .hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -37,29 +43,36 @@
 <body>
 <header>
   <h1>İmamoğlu<span>fication</span></h1>
-  <p>Bir fotoğraf yükle. Fotoğrafın pikselleri silinmez, renkleri değişmez; sadece yerleri değişir. Sonuçta aynı pikseller İmamoğlu'nun portresini oluşturur.</p>
+  <p>Bir fotoğraf yükle. Pikseller silinmez, renkleri değişmez; sadece yer değiştirerek İmamoğlu portresine akar. Çizim modunda pikseller senin çizdiğin şekle akar.</p>
 </header>
 <main>
   <div class="controls">
     <label class="btn" for="file">Fotoğraf seç</label>
     <input id="file" type="file" accept="image/*">
     <select id="res" title="Çözünürlük">
-      <option value="128">Düşük (128 px)</option>
-      <option value="192" selected>Orta (192 px)</option>
-      <option value="256">Yüksek (256 px)</option>
-      <option value="320">Çok yüksek (320 px)</option>
+      <option value="96">Düşük (96 px)</option>
+      <option value="144" selected>Orta (144 px)</option>
+      <option value="192">Yüksek (192 px)</option>
+      <option value="256">Çok yüksek (256 px)</option>
     </select>
-    <label class="keep" title="Yüksek değerde pikseller orijinal yerlerine yakın kalır, ilk fotoğraf daha çok seçilir">
-      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="60"> <b id="keepv">60</b>
+    <label class="pill" title="Yüksek değerde pikseller orijinal yerlerine yakın kalır, ilk fotoğraf daha çok seçilir. Dönüşüm sırasında da değiştirilebilir.">
+      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="40"> <b id="keepv">40</b>
     </label>
     <button id="go" class="primary" disabled>Dönüştür</button>
     <button id="replay" disabled>Tekrar oynat</button>
+    <button id="draw" disabled>Çizim modu</button>
     <button id="dl" disabled>İndir</button>
+  </div>
+  <div class="controls" id="drawbar">
+    <label class="pill">Renk <input id="color" type="color" value="#1b1f2a"></label>
+    <label class="pill">Fırça <input id="brush" type="range" min="1" max="20" value="5"></label>
+    <button id="clear">Tuvali temizle</button>
+    <button id="portrait">Portreye dön</button>
   </div>
   <div class="stage">
     <div class="card">
       <h2>Senin fotoğrafın</h2>
-      <div class="frame" id="drop"><div class="hint">Fotoğrafı buraya sürükle ya da tıkla</div></div>
+      <div class="frame" id="drop"><div class="hint">Fotoğrafı buraya sürükle, yapıştır ya da tıkla</div></div>
     </div>
     <div class="card">
       <h2>Sonuç</h2>
@@ -74,26 +87,25 @@
 const TARGET_SRC = 'target.jpg';
 const $ = id => document.getElementById(id);
 const out = $('out'), status = $('status');
-let sourceImg = null, targetImg = null, result = null, anim = 0;
+let sourceImg = null, targetImg = null, sim = null, drawMode = false;
 
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
-loadImage(TARGET_SRC).then(i => { targetImg = i; showTargetPreview(); });
+loadImage(TARGET_SRC).then(i => {
+  targetImg = i;
+  out.width = i.width; out.height = i.height;
+  out.getContext('2d').drawImage(i, 0, 0);
+  if (sourceImg) $('go').disabled = false;
+});
 
-function showTargetPreview() {
-  out.width = targetImg.width; out.height = targetImg.height;
-  out.getContext('2d').drawImage(targetImg, 0, 0);
-}
-
-// Draws an image into W×H, cropped to cover, and returns its pixels.
+// Draws an image into W×H (cropped to cover when asked) and returns its pixels.
 function pixelsOf(img, W, H, cover) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   if (cover) {
-    const s = Math.max(W / img.width, H / img.height);
-    const w = img.width * s, h = img.height * s;
+    const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
     g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   } else g.drawImage(img, 0, 0, W, H);
   return g.getImageData(0, 0, W, H).data;
@@ -104,12 +116,12 @@ function setSource(file) {
   const url = URL.createObjectURL(file);
   loadImage(url).then(img => {
     sourceImg = img;
-    const drop = $('drop');
-    drop.innerHTML = ''; const p = new Image(); p.src = url; p.style.imageRendering = 'auto'; drop.appendChild(p);
-    $('go').disabled = false; status.textContent = 'Hazır. "Dönüştür"e bas.';
+    const drop = $('drop'); drop.innerHTML = '';
+    const p = new Image(); p.src = url; drop.appendChild(p);
+    if (targetImg) $('go').disabled = false;
+    status.textContent = 'Hazır. "Dönüştür"e bas.';
   }).catch(() => status.textContent = 'Bu dosya açılamadı.');
 }
-
 $('file').onchange = e => setSource(e.target.files[0]);
 const drop = $('drop');
 drop.onclick = () => $('file').click();
@@ -121,104 +133,226 @@ window.addEventListener('paste', e => {
   if (f) setSource(f);
 });
 
-const lum = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-const tick = () => new Promise(r => setTimeout(r, 0));
-
-async function transform() {
-  if (!sourceImg || !targetImg) return;
-  cancelAnimationFrame(anim);
-  ['go', 'replay', 'dl'].forEach(id => $(id).disabled = true);
-  const W = +$('res').value, H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
-  const S = pixelsOf(sourceImg, W, H, true), T = pixelsOf(targetImg, W, H, false);
-
+// ---------------------------------------------------------------------------
+// Simulation: every source pixel is a particle. An optimizer keeps swapping which
+// target spot each particle owns (keeping swaps that lower the color + distance
+// cost), while the particles flow toward their current spots. The picture is
+// drawn as Voronoi cells around the particles, so no gaps open while they move.
+// ---------------------------------------------------------------------------
+function keepToLambda(W) {
   const keep = +$('keep').value / 100;
-  // Position penalty: higher "keep" makes pixels prefer staying near where they started.
-  const lambda = keep === 0 ? 0 : 400000 * 0.12 * Math.pow(10, keep) / (W * W);
-  const dist = (s, t) => {
-    const a = s * 4, b = t * 4;
-    const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
-    let c = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-    if (lambda) { const dx = s % W - t % W, dy = ((s / W) | 0) - ((t / W) | 0); c += lambda * (dx * dx + dy * dy); }
-    return c;
+  return keep === 0 ? 0 : 400000 * 0.12 * Math.pow(10, keep) / (W * W);
+}
+
+function createSim(W) {
+  const H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
+  const S = pixelsOf(sourceImg, W, H, true);
+  const T = pixelsOf(targetImg, W, H, false); // editable in draw mode
+  const portrait = T.slice();
+  const col = new Uint32Array(N); col.set(new Uint32Array(S.buffer));
+  const sx = new Int16Array(N), sy = new Int16Array(N);
+  for (let i = 0; i < N; i++) { sx[i] = i % W; sy[i] = (i / W) | 0; }
+  const assign = new Int32Array(N), home = new Int32Array(N); // spot -> particle, particle -> spot
+  for (let i = 0; i < N; i++) { assign[i] = i; home[i] = i; }
+  const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
+  const stiff = new Float32Array(N);
+  for (let i = 0; i < N; i++) { px[i] = sx[i]; py[i] = sy[i]; stiff[i] = 0.035 + Math.random() * 0.05; }
+
+  // Voronoi render buffers (F× the particle grid for smoother cell edges).
+  const F = 2, RW = W * F, RH = H * F, RN = RW * RH;
+  out.width = RW; out.height = RH;
+  const g = out.getContext('2d'), img = g.createImageData(RW, RH), buf = new Uint32Array(img.data.buffer);
+  const own = new Int32Array(RN), own2 = new Int32Array(RN);
+
+  const s = {
+    W, H, N, S, T, portrait, col, sx, sy, assign, home, px, py, vx, vy, stiff,
+    F, RW, RH, own, own2, g, img, buf,
+    lambda: keepToLambda(W), tOrd: null, ordDirty: true,
+    tries: 0, accepted: 0, quiet: 0, done: false, moving: true, raf: 0,
   };
+  return s;
+}
 
-  // 1) Starting point: either rank-match by brightness (k-th darkest source pixel goes to
-  //    k-th darkest target spot), or, when pixels should stay near home, leave each where it is.
-  status.textContent = 'Pikseller sıralanıyor…'; await tick();
-  const sl = new Float32Array(N), tl = new Float32Array(N);
-  for (let i = 0; i < N; i++) { sl[i] = lum(S, i * 4); tl[i] = lum(T, i * 4); }
-  const sOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => sl[a] - sl[b]);
-  const tOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => tl[a] - tl[b]);
-  let assign = new Int32Array(N); // target index -> source index
-  for (let k = 0; k < N; k++) assign[tOrd[k]] = sOrd[k];
-  const ident = Int32Array.from({ length: N }, (_, i) => i);
-  if (lambda) assign = ident;
+function sortTargets(s) {
+  const { N, T } = s, l = new Float32Array(N);
+  for (let i = 0; i < N; i++) l[i] = 0.299 * T[i * 4] + 0.587 * T[i * 4 + 1] + 0.114 * T[i * 4 + 2];
+  s.tOrd = Int32Array.from({ length: N }, (_, i) => i).sort((a, b) => l[a] - l[b]);
+  s.ordDirty = false;
+}
 
-  // 2) Refine with swaps that lower the cost: half between spots of similar brightness,
-  //    half between spots that are close together in the picture.
-  const iters = N * (lambda ? 120 : 60), chunk = 200000, win = Math.max(64, N >> 5);
-  const R = Math.max(3, Math.round(W * (0.03 + 0.25 * (1 - keep))));
-  for (let done = 0; done < iters; done += chunk) {
-    for (let n = 0; n < chunk; n++) {
-      let i, j;
-      if (n & 1) {
+// Cost of putting particle p on spot t.
+function cost(s, p, t) {
+  const a = p * 4, b = t * 4, S = s.S, T = s.T;
+  const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
+  let c = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+  if (s.lambda) { const dx = s.sx[p] - s.sx[t], dy = s.sy[p] - s.sy[t]; c += s.lambda * (dx * dx + dy * dy); }
+  return c;
+}
+
+function optimize(s, ms) {
+  if (s.done) return;
+  if (s.ordDirty) sortTargets(s);
+  const { N, W, H, assign, home, tOrd } = s;
+  const win = Math.max(64, N >> 5), R = Math.max(3, Math.round(W * 0.12));
+  const t0 = performance.now(); let tries = 0, acc = 0;
+  while (performance.now() - t0 < ms) {
+    for (let n = 0; n < 20000; n++) {
+      let i, j; const mode = n % 3;
+      if (mode === 0) { // spots of similar target brightness
         const k = (Math.random() * N) | 0, m = k + (((Math.random() * 2 - 1) * win) | 0);
         if (m < 0 || m >= N || m === k) continue;
         i = tOrd[k]; j = tOrd[m];
-      } else {
+      } else if (mode === 1) { // spots close together
         i = (Math.random() * N) | 0;
         const x = i % W + (((Math.random() * 2 - 1) * R) | 0), y = ((i / W) | 0) + (((Math.random() * 2 - 1) * R) | 0);
         if (x < 0 || x >= W || y < 0 || y >= H) continue;
         j = y * W + x; if (j === i) continue;
+      } else { // any two spots
+        i = (Math.random() * N) | 0; j = (Math.random() * N) | 0; if (i === j) continue;
       }
       const a = assign[i], b = assign[j];
-      if (dist(b, i) + dist(a, j) < dist(a, i) + dist(b, j)) { assign[i] = b; assign[j] = a; }
+      if (cost(s, b, i) + cost(s, a, j) < cost(s, a, i) + cost(s, b, j)) {
+        assign[i] = b; assign[j] = a; home[b] = i; home[a] = j; acc++;
+      }
     }
-    status.textContent = `Pikseller yerleştiriliyor… %${Math.min(100, Math.round((done + chunk) / iters * 100))}`;
-    await tick();
+    tries += 20000;
   }
-
-  // Precompute per-pixel motion paths.
-  const sx = new Float32Array(N), sy = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
-  const col = new Uint32Array(N), delay = new Float32Array(N);
-  const S32 = new Uint32Array(S.buffer);
-  for (let t = 0; t < N; t++) {
-    const s = assign[t];
-    sx[t] = s % W; sy[t] = (s / W) | 0; tx[t] = t % W; ty[t] = (t / W) | 0;
-    col[t] = S32[s]; delay[t] = Math.random() * 0.35;
-  }
-  result = { W, H, N, sx, sy, tx, ty, col, delay };
-  status.textContent = '';
-  play();
+  s.tries += tries; s.accepted += acc;
+  // Stop once swaps have practically stopped helping.
+  if (acc < tries * 0.0004) { if (++s.quiet > 40) s.done = true; } else s.quiet = 0;
 }
 
-function play() {
-  if (!result) return;
-  cancelAnimationFrame(anim);
-  const { W, H, N, sx, sy, tx, ty, col, delay } = result;
-  out.width = W; out.height = H;
-  const g = out.getContext('2d'), img = g.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
-  const DUR = 3200, HOLD = 500; const t0 = performance.now();
-  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  $('replay').disabled = true; $('dl').disabled = true;
-  const frame = now => {
-    const p = Math.min(1, Math.max(0, (now - t0 - HOLD) / DUR));
-    buf.fill(0xffffffff);
-    for (let i = 0; i < N; i++) {
-      const q = ease(Math.min(1, Math.max(0, (p * 1.35 - delay[i]))));
-      const x = (sx[i] + (tx[i] - sx[i]) * q + .5) | 0, y = (sy[i] + (ty[i] - sy[i]) * q + .5) | 0;
-      buf[y * W + x] = col[i];
-    }
-    g.putImageData(img, 0, 0);
-    if (p < 1) anim = requestAnimationFrame(frame);
-    else ['go', 'replay', 'dl'].forEach(id => $(id).disabled = false);
-  };
-  anim = requestAnimationFrame(frame);
+function wake(s) { s.done = false; s.quiet = 0; s.moving = true; if (!s.raf) s.raf = requestAnimationFrame(t => frame(s)); }
+
+function physics(s) {
+  const { N, W, home, px, py, vx, vy, stiff } = s; let energy = 0;
+  for (let p = 0; p < N; p++) {
+    const t = home[p], tx = t % W, ty = (t / W) | 0;
+    let ax = (tx - px[p]) * stiff[p], ay = (ty - py[p]) * stiff[p];
+    vx[p] = (vx[p] + ax) * 0.88; vy[p] = (vy[p] + ay) * 0.88;
+    px[p] += vx[p]; py[p] += vy[p];
+    energy += Math.abs(vx[p]) + Math.abs(vy[p]) + Math.abs(tx - px[p]) + Math.abs(ty - py[p]);
+  }
+  return energy / N;
 }
 
-$('go').onclick = transform;
-$('keep').oninput = e => $('keepv').textContent = e.target.value;
-$('replay').onclick = play;
+// Jump flooding: every render cell ends up owned by (approximately) the nearest particle.
+function render(s) {
+  const { N, F, RW, RH, px, py, col, buf } = s; let own = s.own, own2 = s.own2;
+  own.fill(-1);
+  for (let p = 0; p < N; p++) {
+    const x = ((px[p] + 0.5) * F) | 0, y = ((py[p] + 0.5) * F) | 0;
+    if (x >= 0 && x < RW && y >= 0 && y < RH) own[y * RW + x] = p;
+  }
+  for (let step = 4; step >= 1; step >>= 1) {
+    for (let y = 0; y < RH; y++) {
+      const cy = (y + 0.5) / F - 0.5;
+      for (let x = 0; x < RW; x++) {
+        const cx = (x + 0.5) / F - 0.5;
+        let best = own[y * RW + x], bd = 1e9;
+        if (best >= 0) { const dx = px[best] - cx, dy = py[best] - cy; bd = dx * dx + dy * dy; }
+        for (let oy = -step; oy <= step; oy += step) {
+          const yy = y + oy; if (yy < 0 || yy >= RH) continue;
+          for (let ox = -step; ox <= step; ox += step) {
+            if (!ox && !oy) continue;
+            const xx = x + ox; if (xx < 0 || xx >= RW) continue;
+            const q = own[yy * RW + xx]; if (q < 0 || q === best) continue;
+            const dx = px[q] - cx, dy = py[q] - cy, d = dx * dx + dy * dy;
+            if (d < bd) { bd = d; best = q; }
+          }
+        }
+        own2[y * RW + x] = best;
+      }
+    }
+    const t = own; own = own2; own2 = t;
+  }
+  s.own = own; s.own2 = own2;
+  for (let i = 0; i < RW * RH; i++) { const q = own[i]; buf[i] = q < 0 ? 0xffffffff : col[q]; }
+  s.g.putImageData(s.img, 0, 0);
+}
+
+function frame(s) {
+  s.raf = 0;
+  if (s !== sim) return;
+  const holding = performance.now() < s.holdUntil;
+  if (!holding) optimize(s, 18);
+  const e = physics(s);
+  render(s);
+  s.moving = e > 0.01;
+  if (drawMode) status.textContent = 'Çizim modu: sonuç ekranına çiz, pikseller çizimine akar.';
+  else if (!s.done) status.textContent = 'Pikseller yer değiştiriyor…';
+  else status.textContent = s.moving ? 'Pikseller yerine oturuyor…' : 'Bitti.';
+  if (!s.done || s.moving || holding) s.raf = requestAnimationFrame(() => frame(s));
+  else ['replay', 'dl'].forEach(id => $(id).disabled = false);
+}
+
+function start() {
+  if (!sourceImg || !targetImg) return;
+  if (sim) { cancelAnimationFrame(sim.raf); sim.raf = 0; }
+  sim = createSim(+$('res').value);
+  sim.holdUntil = performance.now() + 700; // show the original photo first
+  ['replay', 'draw', 'dl'].forEach(id => $(id).disabled = false);
+  wake(sim);
+}
+
+// Replay: put every particle back where it started and let it flow again.
+function replay() {
+  const s = sim; if (!s) return;
+  for (let p = 0; p < s.N; p++) { s.px[p] = s.sx[p]; s.py[p] = s.sy[p]; s.vx[p] = s.vy[p] = 0; }
+  s.holdUntil = performance.now() + 500; wake(s);
+}
+
+$('go').onclick = start;
+$('replay').onclick = replay;
+$('res').onchange = () => { if (sim) start(); };
+$('keep').oninput = e => {
+  $('keepv').textContent = e.target.value;
+  if (sim) { sim.lambda = keepToLambda(sim.W); wake(sim); }
+};
+
+// --- Draw mode -------------------------------------------------------------
+$('draw').onclick = () => {
+  drawMode = !drawMode;
+  $('draw').classList.toggle('on', drawMode);
+  $('drawbar').classList.toggle('show', drawMode);
+  out.classList.toggle('drawing', drawMode);
+  if (sim) wake(sim);
+};
+function fillTarget(src) {
+  if (!sim) return;
+  if (src) sim.T.set(src); else sim.T.fill(255);
+  sim.ordDirty = true; wake(sim);
+}
+$('clear').onclick = () => fillTarget(null);
+$('portrait').onclick = () => fillTarget(sim && sim.portrait);
+
+let painting = false, last = null, sortTimer = 0;
+function paintAt(e) {
+  const s = sim, r = out.getBoundingClientRect();
+  // The canvas keeps its aspect ratio inside the frame (object-fit: contain).
+  const scale = Math.min(r.width / out.width, r.height / out.height);
+  const ox = r.left + (r.width - out.width * scale) / 2, oy = r.top + (r.height - out.height * scale) / 2;
+  const x = (e.clientX - ox) / scale / s.F, y = (e.clientY - oy) / scale / s.F;
+  const hex = $('color').value, cr = parseInt(hex.slice(1, 3), 16), cg = parseInt(hex.slice(3, 5), 16), cb = parseInt(hex.slice(5, 7), 16);
+  const rad = +$('brush').value * s.W / 144;
+  const from = last || { x, y }, steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (rad / 2 + 0.5)));
+  for (let k = 1; k <= steps; k++) {
+    const cx = from.x + (x - from.x) * k / steps, cy = from.y + (y - from.y) * k / steps;
+    for (let yy = Math.max(0, Math.floor(cy - rad)); yy <= Math.min(s.H - 1, Math.ceil(cy + rad)); yy++)
+      for (let xx = Math.max(0, Math.floor(cx - rad)); xx <= Math.min(s.W - 1, Math.ceil(cx + rad)); xx++)
+        if ((xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad) { const i = (yy * s.W + xx) * 4; s.T[i] = cr; s.T[i + 1] = cg; s.T[i + 2] = cb; }
+  }
+  last = { x, y };
+  clearTimeout(sortTimer); sortTimer = setTimeout(() => { if (sim) sim.ordDirty = true; }, 150);
+  wake(s);
+}
+out.addEventListener('pointerdown', e => {
+  if (!drawMode || !sim) return;
+  painting = true; last = null; out.setPointerCapture(e.pointerId); paintAt(e);
+});
+out.addEventListener('pointermove', e => { if (painting) paintAt(e); });
+out.addEventListener('pointerup', () => { painting = false; last = null; if (sim) sim.ordDirty = true; });
+
 $('dl').onclick = () => {
   const scale = Math.max(1, Math.round(1024 / out.width));
   const c = document.createElement('canvas'); c.width = out.width * scale; c.height = out.height * scale;
