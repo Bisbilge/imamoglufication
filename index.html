@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İmamoğlufication</title>
+<style>
+  :root { --red:#d7141a; --ink:#1b1f2a; --muted:#6b7280; --line:#e5e7eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:#f7f7f8; }
+  header { text-align:center; padding:28px 16px 8px; }
+  h1 { margin:0; font-size:clamp(28px,5vw,44px); letter-spacing:-.02em; }
+  h1 span { color:var(--red); }
+  header p { margin:8px auto 0; color:var(--muted); max-width:560px; line-height:1.5; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:12px 0 18px; }
+  button, label.btn { font:inherit; font-weight:600; border:0; border-radius:10px; padding:11px 18px; cursor:pointer; background:var(--ink); color:#fff; }
+  button.primary { background:var(--red); }
+  button:disabled { opacity:.45; cursor:default; }
+  select { font:inherit; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+  input[type=file] { display:none; }
+  .stage { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:700px) { .stage { grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:2px 0 10px; }
+  .frame { position:relative; width:100%; aspect-ratio:600/567; background:#fff; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .frame canvas, .frame img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+  #drop { border:2px dashed var(--line); color:var(--muted); cursor:pointer; }
+  #drop.over { border-color:var(--red); color:var(--red); }
+  #drop .hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; }
+  #status { text-align:center; color:var(--muted); min-height:1.4em; margin-top:14px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:24px 16px 32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>İmamoğlu<span>fication</span></h1>
+  <p>Bir fotoğraf yükle. Fotoğrafın pikselleri silinmez, renkleri değişmez; sadece yerleri değişir. Sonuçta aynı pikseller İmamoğlu'nun portresini oluşturur.</p>
+</header>
+<main>
+  <div class="controls">
+    <label class="btn" for="file">Fotoğraf seç</label>
+    <input id="file" type="file" accept="image/*">
+    <select id="res" title="Çözünürlük">
+      <option value="128">Düşük (128 px)</option>
+      <option value="192" selected>Orta (192 px)</option>
+      <option value="256">Yüksek (256 px)</option>
+      <option value="320">Çok yüksek (320 px)</option>
+    </select>
+    <button id="go" class="primary" disabled>Dönüştür</button>
+    <button id="replay" disabled>Tekrar oynat</button>
+    <button id="dl" disabled>İndir</button>
+  </div>
+  <div class="stage">
+    <div class="card">
+      <h2>Senin fotoğrafın</h2>
+      <div class="frame" id="drop"><div class="hint">Fotoğrafı buraya sürükle ya da tıkla</div></div>
+    </div>
+    <div class="card">
+      <h2>Sonuç</h2>
+      <div class="frame"><canvas id="out"></canvas></div>
+    </div>
+  </div>
+  <div id="status"></div>
+</main>
+<footer>Tüm işlem tarayıcında yapılır, fotoğrafın hiçbir yere yüklenmez.</footer>
+
+<script>
+const TARGET_SRC = 'target.jpg';
+const $ = id => document.getElementById(id);
+const out = $('out'), status = $('status');
+let sourceImg = null, targetImg = null, result = null, anim = 0;
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+loadImage(TARGET_SRC).then(i => { targetImg = i; showTargetPreview(); });
+
+function showTargetPreview() {
+  out.width = targetImg.width; out.height = targetImg.height;
+  out.getContext('2d').drawImage(targetImg, 0, 0);
+}
+
+// Draws an image into W×H, cropped to cover, and returns its pixels.
+function pixelsOf(img, W, H, cover) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  if (cover) {
+    const s = Math.max(W / img.width, H / img.height);
+    const w = img.width * s, h = img.height * s;
+    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  } else g.drawImage(img, 0, 0, W, H);
+  return g.getImageData(0, 0, W, H).data;
+}
+
+function setSource(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  loadImage(url).then(img => {
+    sourceImg = img;
+    const drop = $('drop');
+    drop.innerHTML = ''; const p = new Image(); p.src = url; p.style.imageRendering = 'auto'; drop.appendChild(p);
+    $('go').disabled = false; status.textContent = 'Hazır. "Dönüştür"e bas.';
+  }).catch(() => status.textContent = 'Bu dosya açılamadı.');
+}
+
+$('file').onchange = e => setSource(e.target.files[0]);
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); setSource(e.dataTransfer.files[0]); };
+window.addEventListener('paste', e => {
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+  if (f) setSource(f);
+});
+
+const lum = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+async function transform() {
+  if (!sourceImg || !targetImg) return;
+  cancelAnimationFrame(anim);
+  ['go', 'replay', 'dl'].forEach(id => $(id).disabled = true);
+  const W = +$('res').value, H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
+  const S = pixelsOf(sourceImg, W, H, true), T = pixelsOf(targetImg, W, H, false);
+
+  // 1) Rank-match by brightness: k-th darkest source pixel goes to k-th darkest target spot.
+  status.textContent = 'Pikseller sıralanıyor…'; await tick();
+  const sl = new Float32Array(N), tl = new Float32Array(N);
+  for (let i = 0; i < N; i++) { sl[i] = lum(S, i * 4); tl[i] = lum(T, i * 4); }
+  const sOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => sl[a] - sl[b]);
+  const tOrd = Array.from({ length: N }, (_, i) => i).sort((a, b) => tl[a] - tl[b]);
+  const assign = new Int32Array(N); // target index -> source index
+  for (let k = 0; k < N; k++) assign[tOrd[k]] = sOrd[k];
+
+  // 2) Refine with local swaps that reduce full RGB color error.
+  const dist = (s, t) => {
+    const a = s * 4, b = t * 4;
+    const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
+    return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+  };
+  const iters = N * 60, chunk = 200000, win = Math.max(64, N >> 5);
+  for (let done = 0; done < iters; done += chunk) {
+    for (let n = 0; n < chunk; n++) {
+      const k = (Math.random() * N) | 0;
+      let m = k + (((Math.random() * 2 - 1) * win) | 0);
+      if (m < 0 || m >= N || m === k) continue;
+      const i = tOrd[k], j = tOrd[m], a = assign[i], b = assign[j];
+      if (dist(b, i) + dist(a, j) < dist(a, i) + dist(b, j)) { assign[i] = b; assign[j] = a; }
+    }
+    status.textContent = `Pikseller yerleştiriliyor… %${Math.min(100, Math.round((done + chunk) / iters * 100))}`;
+    await tick();
+  }
+
+  // Precompute per-pixel motion paths.
+  const sx = new Float32Array(N), sy = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
+  const col = new Uint32Array(N), delay = new Float32Array(N);
+  const S32 = new Uint32Array(S.buffer);
+  for (let t = 0; t < N; t++) {
+    const s = assign[t];
+    sx[t] = s % W; sy[t] = (s / W) | 0; tx[t] = t % W; ty[t] = (t / W) | 0;
+    col[t] = S32[s]; delay[t] = Math.random() * 0.35;
+  }
+  result = { W, H, N, sx, sy, tx, ty, col, delay };
+  status.textContent = '';
+  play();
+}
+
+function play() {
+  if (!result) return;
+  cancelAnimationFrame(anim);
+  const { W, H, N, sx, sy, tx, ty, col, delay } = result;
+  out.width = W; out.height = H;
+  const g = out.getContext('2d'), img = g.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+  const DUR = 3200, HOLD = 500; const t0 = performance.now();
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  $('replay').disabled = true; $('dl').disabled = true;
+  const frame = now => {
+    const p = Math.min(1, Math.max(0, (now - t0 - HOLD) / DUR));
+    buf.fill(0xffffffff);
+    for (let i = 0; i < N; i++) {
+      const q = ease(Math.min(1, Math.max(0, (p * 1.35 - delay[i]))));
+      const x = (sx[i] + (tx[i] - sx[i]) * q + .5) | 0, y = (sy[i] + (ty[i] - sy[i]) * q + .5) | 0;
+      buf[y * W + x] = col[i];
+    }
+    g.putImageData(img, 0, 0);
+    if (p < 1) anim = requestAnimationFrame(frame);
+    else ['go', 'replay', 'dl'].forEach(id => $(id).disabled = false);
+  };
+  anim = requestAnimationFrame(frame);
+}
+
+$('go').onclick = transform;
+$('replay').onclick = play;
+$('dl').onclick = () => {
+  const scale = Math.max(1, Math.round(1024 / out.width));
+  const c = document.createElement('canvas'); c.width = out.width * scale; c.height = out.height * scale;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(out, 0, 0, c.width, c.height);
+  const a = document.createElement('a'); a.download = 'imamoglufication.png'; a.href = c.toDataURL('image/png'); a.click();
+};
+</script>
+</body>
+</html>
