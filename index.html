@@ -5,117 +5,159 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>İmamoğlufication</title>
 <style>
-  :root { --red:#d7141a; --ink:#1b1f2a; --muted:#6b7280; --line:#e5e7eb; }
+  :root { --red:#d7141a; --ink:#16181d; --muted:#8a8f98; --line:#2a2d34; --panel:#1d2026; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:#f7f7f8; }
-  header { text-align:center; padding:28px 16px 8px; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#eef0f3; background:#111317; }
+  header { text-align:center; padding:26px 16px 6px; }
   h1 { margin:0; font-size:clamp(28px,5vw,44px); letter-spacing:-.02em; }
   h1 span { color:var(--red); }
-  header p { margin:8px auto 0; color:var(--muted); max-width:600px; line-height:1.5; }
-  main { max-width:1000px; margin:0 auto; padding:16px; }
-  .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:12px 0 14px; }
-  button, label.btn { font:inherit; font-weight:600; border:0; border-radius:10px; padding:11px 18px; cursor:pointer; background:var(--ink); color:#fff; }
-  button.primary { background:var(--red); }
-  button.on { background:var(--red); }
-  button:disabled { opacity:.45; cursor:default; }
-  select { font:inherit; padding:10px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+  header p { margin:8px auto 0; color:var(--muted); max-width:620px; line-height:1.5; }
+  main { max-width:1040px; margin:0 auto; padding:16px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:10px 0 14px; }
+  button, label.btn { font:inherit; font-weight:600; border:1px solid var(--line); border-radius:10px; padding:10px 16px; cursor:pointer; background:var(--panel); color:#eef0f3; }
+  button.primary { background:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.4; cursor:default; }
+  select { font:inherit; padding:9px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:#eef0f3; }
   input[type=file] { display:none; }
-  .pill { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:600; }
+  .pill { display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:600; }
   .pill b { min-width:2ch; color:var(--red); }
-  .pill input[type=color] { width:34px; height:30px; border:0; padding:0; background:none; cursor:pointer; }
-  #drawbar { display:none; }
-  #drawbar.show { display:flex; }
   .stage { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  @media (max-width:700px) { .stage { grid-template-columns:1fr; } }
-  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
-  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:2px 0 10px; }
-  .frame { position:relative; width:100%; aspect-ratio:600/567; background:#fff; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
-  .frame canvas, .frame img { width:100%; height:100%; object-fit:contain; }
-  #out { touch-action:none; }
-  #out.drawing { cursor:crosshair; }
-  #drop { border:2px dashed var(--line); color:var(--muted); cursor:pointer; }
-  #drop.over { border-color:var(--red); color:var(--red); }
-  #drop .hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; }
-  #status { text-align:center; color:var(--muted); min-height:1.4em; margin-top:14px; }
-  footer { text-align:center; color:var(--muted); font-size:13px; padding:24px 16px 32px; }
+  @media (max-width:720px) { .stage { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:2px 0 10px; }
+  .frame { position:relative; width:100%; aspect-ratio:1; background:#000; border-radius:8px; overflow:hidden; }
+  .frame canvas { width:100%; height:100%; display:block; }
+  .pix { image-rendering:pixelated; }
+  #drop { cursor:pointer; outline:2px dashed var(--line); outline-offset:-2px; }
+  #drop.over { outline-color:var(--red); }
+  #drop .hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; color:var(--muted); }
+  .bar { height:4px; background:var(--line); border-radius:2px; margin-top:10px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--red); transition:width .15s; }
+  #status { text-align:center; color:var(--muted); min-height:1.4em; margin-top:12px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:22px 16px 30px; line-height:1.6; }
+  footer a { color:var(--muted); }
 </style>
 </head>
 <body>
 <header>
   <h1>İmamoğlu<span>fication</span></h1>
-  <p>Bir fotoğraf yükle. Pikseller silinmez, renkleri değişmez; sadece yer değiştirerek İmamoğlu portresine akar. Fotoğrafta bir yüz varsa iki yüz hizalanır ve birbirine karışır. Çizim modunda pikseller senin çizdiğin şekle akar.</p>
+  <p>Herhangi bir fotoğrafı, piksellerinin sadece yerlerini değiştirerek İmamoğlu'na dönüştürür. Hiçbir piksel silinmez ya da boyanmaz.</p>
 </header>
 <main>
   <div class="controls">
     <label class="btn" for="file">Fotoğraf seç</label>
     <input id="file" type="file" accept="image/*">
-    <select id="res" title="Çözünürlük">
-      <option value="96">Düşük (96 px)</option>
-      <option value="144" selected>Orta (144 px)</option>
-      <option value="192">Yüksek (192 px)</option>
-      <option value="256">Çok yüksek (256 px)</option>
+    <select id="res" title="Çözünürlük: hücre sayısı. Yüksek değer daha çok ayrıntı ama daha uzun hesaplama demek.">
+      <option value="64">64 × 64</option>
+      <option value="96">96 × 96</option>
+      <option value="128" selected>128 × 128</option>
+      <option value="160">160 × 160</option>
     </select>
-    <label class="pill" title="Yüksek değerde pikseller orijinal yerlerine yakın kalır, ilk fotoğraf daha çok seçilir. Dönüşüm sırasında da değiştirilebilir.">
-      Orijinalden iz <input id="keep" type="range" min="0" max="100" value="50"> <b id="keepv">50</b>
+    <label class="pill" title="Piksellerin orijinal yerlerine ne kadar yakın kalacağı. Yükselttikçe dönüşüm daha hafif olur, ilk fotoğraf daha çok seçilir.">
+      Yakınlık <input id="prox" type="range" min="0" max="40" value="13"> <b id="proxv">13</b>
+    </label>
+    <label class="pill" title="Fotoğrafta yüz varsa, gözler İmamoğlu'nun gözleriyle çakışacak şekilde kırpar.">
+      <input id="align" type="checkbox" checked> Yüzleri hizala
     </label>
     <button id="go" class="primary" disabled>Dönüştür</button>
-    <button id="replay" disabled>Tekrar oynat</button>
-    <button id="draw" disabled>Çizim modu</button>
-    <button id="dl" disabled>İndir</button>
-  </div>
-  <div class="controls" id="drawbar">
-    <label class="pill">Renk <input id="color" type="color" value="#1b1f2a"></label>
-    <label class="pill">Fırça <input id="brush" type="range" min="1" max="20" value="5"></label>
-    <button id="clear">Tuvali temizle</button>
-    <button id="portrait">Portreye dön</button>
   </div>
   <div class="stage">
     <div class="card">
-      <h2>Senin fotoğrafın</h2>
-      <div class="frame" id="drop"><div class="hint">Fotoğrafı buraya sürükle, yapıştır ya da tıkla</div></div>
+      <h2>Kaynak</h2>
+      <div class="frame" id="drop"><canvas id="src" class="pix"></canvas><div class="hint" id="hint">Fotoğrafı buraya sürükle, yapıştır ya da tıkla</div></div>
     </div>
     <div class="card">
       <h2>Sonuç</h2>
       <div class="frame"><canvas id="out"></canvas></div>
+      <div class="bar"><i id="bar"></i></div>
     </div>
+  </div>
+  <div class="controls" style="margin-top:14px">
+    <button id="play" disabled>▶ Oynat</button>
+    <button id="reverse" disabled>◀ Geri oynat</button>
+    <button id="dl" disabled>İndir</button>
   </div>
   <div id="status"></div>
 </main>
-<footer>Tüm işlem tarayıcında yapılır, fotoğrafın hiçbir yere yüklenmez.</footer>
+<footer>
+  Tüm işlem tarayıcında yapılır, fotoğrafın hiçbir yere yüklenmez.<br>
+  Algoritma ve animasyon Spu7Nix'in <a href="https://github.com/Spu7Nix/obamify">obamify</a> projesinden (MIT) uyarlanmıştır.
+</footer>
+
+<!-- Assignment search, run in a Web Worker. Port of obamify's "genetic" algorithm:
+     every pixel starts where it is; random pairs inside a shrinking window are swapped
+     whenever that lowers  color² · weight + (distance² · proximity)². -->
+<script id="worker-src" type="text/js-worker">
+self.onmessage = e => {
+  const { R, src, tgt, weights, prox } = e.data, N = R * R;
+  const tr = new Int32Array(N), tg = new Int32Array(N), tb = new Int32Array(N), w = new Float64Array(N);
+  const id = new Int32Array(N), pr = new Int32Array(N), pg = new Int32Array(N), pb = new Int32Array(N);
+  const px = new Int32Array(N), py = new Int32Array(N), h = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    tr[i] = tgt[i * 4]; tg[i] = tgt[i * 4 + 1]; tb[i] = tgt[i * 4 + 2]; w[i] = weights[i];
+    id[i] = i; pr[i] = src[i * 4]; pg[i] = src[i * 4 + 1]; pb[i] = src[i * 4 + 2]; px[i] = i % R; py[i] = (i / R) | 0;
+  }
+  // Cost of the pixel that currently sits at index p if it were placed at position q.
+  const cost = (p, q) => {
+    const dx = px[p] - q % R, dy = py[p] - ((q / R) | 0), sp = (dx * dx + dy * dy) * prox;
+    const r = pr[p] - tr[q], g = pg[p] - tg[q], b = pb[p] - tb[q];
+    return (r * r + g * g + b * b) * w[q] + sp * sp;
+  };
+  for (let i = 0; i < N; i++) h[i] = cost(i, i);
+  let seed = 12345;
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+  const SWAPS = 64 * N;
+  let maxDist = R, gen = 0;
+  for (;;) {
+    let made = 0;
+    for (let k = 0; k < SWAPS; k++) {
+      const a = (rnd() * N) | 0, ax = a % R, ay = (a / R) | 0, span = 2 * maxDist + 1;
+      let bx = ax + ((rnd() * span) | 0) - maxDist, by = ay + ((rnd() * span) | 0) - maxDist;
+      bx = bx < 0 ? 0 : bx >= R ? R - 1 : bx; by = by < 0 ? 0 : by >= R ? R - 1 : by;
+      const b = by * R + bx; if (a === b) continue;
+      const aOnB = cost(a, b), bOnA = cost(b, a);
+      if (h[a] - bOnA + h[b] - aOnB > 0) {
+        let t;
+        t = id[a]; id[a] = id[b]; id[b] = t; t = pr[a]; pr[a] = pr[b]; pr[b] = t;
+        t = pg[a]; pg[a] = pg[b]; pg[b] = t; t = pb[a]; pb[a] = pb[b]; pb[b] = t;
+        t = px[a]; px[a] = px[b]; px[b] = t; t = py[a]; py[a] = py[b]; py[b] = t;
+        h[a] = bOnA; h[b] = aOnB; made++;
+      }
+    }
+    gen++;
+    if ((maxDist < 4 && made < 10) || gen > 600) { self.postMessage({ type: 'done', assign: id }); return; }
+    if (gen % 2 === 0) self.postMessage({ type: 'progress', p: 1 - maxDist / R, assign: id.slice() });
+    maxDist = Math.max(2, Math.floor(maxDist * 0.99));
+  }
+};
+</script>
 
 <script>
-const TARGET_SRC = 'target.jpg';
 const $ = id => document.getElementById(id);
-const out = $('out'), status = $('status');
-let sourceImg = null, targetImg = null, sim = null, drawMode = false;
+const out = $('out'), srcCanvas = $('src'), status = $('status'), bar = $('bar');
+let sourceImg = null, targetImg = null, weightsImg = null;
+let prepared = null;   // { R, pixels } of the current source crop
+let worker = null, result = null, anim = null;
 
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
-loadImage(TARGET_SRC).then(i => {
-  targetImg = i;
-  out.width = i.width; out.height = i.height;
-  out.getContext('2d').drawImage(i, 0, 0);
-  if (sourceImg) $('go').disabled = false;
+Promise.all([loadImage('target.png'), loadImage('weights.png')]).then(([t, w]) => {
+  targetImg = t; weightsImg = w;
+  out.width = out.height = 512;
+  const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, 512, 512);
+  refreshSource();
 });
 
-// Draws an image into W×H (cropped to cover when asked) and returns its pixels.
-function pixelsOf(img, W, H, cover) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  if (cover) {
-    const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
-    g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-  } else g.drawImage(img, 0, 0, W, H);
-  return g.getImageData(0, 0, W, H).data;
+// Square R×R pixels of an image, centre-cropped.
+function squarePixels(img, R) {
+  const c = document.createElement('canvas'); c.width = c.height = R;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, s = Math.min(iw, ih);
+  g.drawImage(img, (iw - s) / 2, (ih - s) / 2, s, s, 0, 0, R, R);
+  return g.getImageData(0, 0, R, R).data;
 }
 
-// ---------------------------------------------------------------------------
-// Face alignment: find the face in both pictures (MediaPipe face detector, run
-// locally) and move/scale/rotate the uploaded photo so its eyes, nose and mouth
-// land on İmamoğlu's. Then pixels of the uploaded face start out on his face.
-// ---------------------------------------------------------------------------
 let detectorP = null, targetFaceP = null;
 function getDetector() {
   if (!detectorP) detectorP = (async () => {
@@ -204,31 +246,44 @@ function alignedPixels(img, W, H, M) {
   return d;
 }
 
-async function sourcePixels(W, H) {
-  try {
-    status.textContent = 'Yüzler aranıyor…';
-    if (!targetFaceP) targetFaceP = findFace(targetImg);
-    const [tf, sf] = await Promise.all([targetFaceP, sourceFace ?? (sourceFace = findFace(sourceImg))]);
-    if (tf && sf) {
-      const k = W / targetImg.width, M = similarity(sf, tf.map(p => ({ x: p.x * k, y: p.y * k })));
-      const d = alignedPixels(sourceImg, W, H, M);
-      if (d) return { pixels: d, face: true };
-    }
-  } catch (e) { console.warn('Yüz algılama çalışmadı:', e); }
-  return { pixels: pixelsOf(sourceImg, W, H, true), face: false };
-}
 let sourceFace = null;
+
+// Builds the R×R source crop (face-aligned when possible) and shows it on the left.
+let prepRun = 0;
+async function refreshSource() {
+  if (!sourceImg || !targetImg) return;
+  const run = ++prepRun, R = +$('res').value;
+  $('go').disabled = true;
+  let pixels = null, face = false;
+  if ($('align').checked) {
+    status.textContent = 'Yüzler aranıyor…';
+    try {
+      if (!targetFaceP) targetFaceP = findFace(targetImg);
+      if (!sourceFace) sourceFace = findFace(sourceImg);
+      const [tf, sf] = await Promise.all([targetFaceP, sourceFace]);
+      if (tf && sf) {
+        const k = R / (targetImg.naturalWidth || targetImg.width);
+        pixels = alignedPixels(sourceImg, R, R, similarity(sf, tf.map(p => ({ x: p.x * k, y: p.y * k }))));
+        face = !!pixels;
+      }
+    } catch (e) { console.warn('Yüz algılama çalışmadı:', e); }
+  }
+  if (run !== prepRun) return;
+  if (!pixels) pixels = squarePixels(sourceImg, R);
+  prepared = { R, pixels };
+  srcCanvas.width = srcCanvas.height = R;
+  srcCanvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels), R, R), 0, 0);
+  $('hint').style.display = 'none';
+  $('go').disabled = false;
+  status.textContent = !$('align').checked ? 'Hazır. "Dönüştür"e bas.'
+    : face ? 'Yüz bulundu ve hizalandı. "Dönüştür"e bas.'
+    : 'Yüz bulunamadı, fotoğrafın ortası kullanılacak. "Dönüştür"e bas.';
+}
 
 function setSource(file) {
   if (!file || !file.type.startsWith('image/')) return;
-  const url = URL.createObjectURL(file);
-  loadImage(url).then(img => {
-    sourceImg = img; sourceFace = null;
-    const drop = $('drop'); drop.innerHTML = '';
-    const p = new Image(); p.src = url; drop.appendChild(p);
-    if (targetImg) $('go').disabled = false;
-    status.textContent = 'Hazır. "Dönüştür"e bas.';
-  }).catch(() => status.textContent = 'Bu dosya açılamadı.');
+  loadImage(URL.createObjectURL(file)).then(img => { sourceImg = img; sourceFace = null; refreshSource(); })
+    .catch(() => status.textContent = 'Bu dosya açılamadı.');
 }
 $('file').onchange = e => setSource(e.target.files[0]);
 const drop = $('drop');
@@ -240,240 +295,224 @@ window.addEventListener('paste', e => {
   const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
   if (f) setSource(f);
 });
+$('res').onchange = refreshSource;
+$('align').onchange = refreshSource;
+$('prox').oninput = e => $('proxv').textContent = e.target.value;
 
 // ---------------------------------------------------------------------------
-// Simulation: every source pixel is a particle. An optimizer keeps swapping which
-// target spot each particle owns (keeping swaps that lower the color + distance
-// cost), while the particles flow toward their current spots. The picture is
-// drawn as Voronoi cells around the particles, so no gaps open while they move.
+// Generate: run the assignment search in a worker, showing its progress live.
 // ---------------------------------------------------------------------------
-function keepToLambda(W) {
-  const keep = +$('keep').value / 100;
-  return keep === 0 ? 0 : 6e7 * Math.pow(1000, keep - 1) / (W * W);
+function resized(img, R) {
+  const c = document.createElement('canvas'); c.width = c.height = R;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, R, R);
+  return g.getImageData(0, 0, R, R).data;
 }
 
-function createSim(W, S) {
-  const H = Math.round(W * targetImg.height / targetImg.width), N = W * H;
-  const T = pixelsOf(targetImg, W, H, false); // editable in draw mode
-  const portrait = T.slice();
-  const col = new Uint32Array(N); col.set(new Uint32Array(S.buffer));
-  const sx = new Int16Array(N), sy = new Int16Array(N);
-  for (let i = 0; i < N; i++) { sx[i] = i % W; sy[i] = (i / W) | 0; }
-  const assign = new Int32Array(N), home = new Int32Array(N); // spot -> particle, particle -> spot
-  for (let i = 0; i < N; i++) { assign[i] = i; home[i] = i; }
-  const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
-  const stiff = new Float32Array(N);
-  for (let i = 0; i < N; i++) { px[i] = sx[i]; py[i] = sy[i]; stiff[i] = 0.035 + Math.random() * 0.05; }
+function drawAssignment(R, pixels, assign) {
+  out.width = out.height = R; out.classList.add('pix');
+  const g = out.getContext('2d'), img = g.createImageData(R, R), d = img.data;
+  for (let t = 0; t < R * R; t++) {
+    const s = assign[t] * 4;
+    d[t * 4] = pixels[s]; d[t * 4 + 1] = pixels[s + 1]; d[t * 4 + 2] = pixels[s + 2]; d[t * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
 
-  // Voronoi render buffers (F× the particle grid for smoother cell edges).
-  const F = 2, RW = W * F, RH = H * F, RN = RW * RH;
-  out.width = RW; out.height = RH;
-  const g = out.getContext('2d'), img = g.createImageData(RW, RH), buf = new Uint32Array(img.data.buffer);
-  const own = new Int32Array(RN), own2 = new Int32Array(RN);
-
-  const s = {
-    W, H, N, S, T, portrait, col, sx, sy, assign, home, px, py, vx, vy, stiff,
-    F, RW, RH, own, own2, g, img, buf,
-    lambda: keepToLambda(W), tOrd: null, ordDirty: true,
-    tries: 0, accepted: 0, quiet: 0, done: false, moving: true, raf: 0,
+function generate() {
+  if (!prepared) return;
+  stopAnim();
+  if (worker) worker.terminate();
+  const { R, pixels } = prepared;
+  const tgt = resized(targetImg, R), wd = resized(weightsImg, R);
+  const weights = new Float64Array(R * R);
+  for (let i = 0; i < R * R; i++) weights[i] = wd[i * 4];
+  const prox = +$('prox').value / (R / 128); // keeps the look similar across resolutions
+  const blob = new Blob([$('worker-src').textContent], { type: 'text/javascript' });
+  worker = new Worker(URL.createObjectURL(blob));
+  ['play', 'reverse', 'dl'].forEach(id => $(id).disabled = true);
+  status.textContent = 'Pikseller için en iyi yerler aranıyor…'; bar.style.width = '0%';
+  const t0 = performance.now();
+  worker.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'progress') {
+      bar.style.width = (m.p * 100).toFixed(1) + '%';
+      drawAssignment(R, pixels, m.assign);
+    } else {
+      bar.style.width = '100%';
+      worker.terminate(); worker = null;
+      result = { R, pixels, assign: m.assign };
+      status.textContent = `Hesaplandı (${((performance.now() - t0) / 1000).toFixed(1)} sn).`;
+      ['play', 'reverse', 'dl'].forEach(id => $(id).disabled = false);
+      play(false);
+    }
   };
-  return s;
+  worker.postMessage({ R, src: pixels, tgt, weights, prox });
+}
+$('go').onclick = generate;
+
+// ---------------------------------------------------------------------------
+// Animation: port of obamify's morph simulation. Every source pixel is a cell
+// that is pulled toward its destination with a force that grows over time,
+// pushes away neighbours that come too close and matches their velocity, which
+// gives the flowing, swirling motion. Cells are drawn as Voronoi regions.
+// ---------------------------------------------------------------------------
+const SIDE = 1024, PERSONAL_SPACE = 0.95, MAX_VELOCITY = 6, ALIGNMENT = 0.8, DST_FORCE = 0.13;
+const STEPS_PER_SECOND = 90;              // obamify runs 60; a bit faster feels snappier in a page
+const SNAP_START = 560, SNAP_LEN = 140;   // then ease every cell exactly onto its spot so the end is crisp
+
+function createAnim(reverse) {
+  const { R, pixels, assign } = result, N = R * R, ps = SIDE / R;
+  const a = {
+    R, N, ps, reverse,
+    x: new Float32Array(N), y: new Float32Array(N), vx: new Float32Array(N), vy: new Float32Array(N),
+    ax: new Float32Array(N), ay: new Float32Array(N), dx: new Float32Array(N), dy: new Float32Array(N),
+    col: new Uint32Array(N), age: 0, raf: 0,
+    binStart: new Int32Array(N + 1), binItems: new Int32Array(N), binOf: new Int32Array(N),
+  };
+  const view = new DataView(new ArrayBuffer(4));
+  for (let t = 0; t < N; t++) {
+    const s = assign[t];
+    const sx = (s % R + 0.5) * ps, sy = (((s / R) | 0) + 0.5) * ps, tx = (t % R + 0.5) * ps, ty = (((t / R) | 0) + 0.5) * ps;
+    if (reverse) { a.x[s] = tx; a.y[s] = ty; a.dx[s] = sx; a.dy[s] = sy; }
+    else { a.x[s] = sx; a.y[s] = sy; a.dx[s] = tx; a.dy[s] = ty; }
+    view.setUint8(0, pixels[s * 4]); view.setUint8(1, pixels[s * 4 + 1]); view.setUint8(2, pixels[s * 4 + 2]); view.setUint8(3, 255);
+    a.col[s] = view.getUint32(0, true);
+  }
+  // Voronoi render target
+  a.F = R <= 64 ? 4 : R <= 96 ? 3 : 2;
+  a.RW = R * a.F;
+  out.width = out.height = a.RW; out.classList.remove('pix');
+  a.g = out.getContext('2d'); a.img = a.g.createImageData(a.RW, a.RW); a.buf = new Uint32Array(a.img.data.buffer);
+  a.own = new Int32Array(a.RW * a.RW); a.own2 = new Int32Array(a.RW * a.RW);
+  return a;
 }
 
-function sortTargets(s) {
-  const { N, T } = s, l = new Float32Array(N);
-  for (let i = 0; i < N; i++) l[i] = 0.299 * T[i * 4] + 0.587 * T[i * 4 + 1] + 0.114 * T[i * 4 + 2];
-  s.tOrd = Int32Array.from({ length: N }, (_, i) => i).sort((a, b) => l[a] - l[b]);
-  s.ordDirty = false;
-}
+function step(a) {
+  const { N, R, ps, x, y, vx, vy, ax, ay, dx, dy, binStart, binItems, binOf } = a;
+  const space = ps * PERSONAL_SPACE, wallSpace = space * 0.5;
+  // Bin cells into the R×R grid.
+  binStart.fill(0);
+  for (let i = 0; i < N; i++) {
+    let cx = Math.floor(x[i] / ps), cy = Math.floor(y[i] / ps);
+    cx = cx < 0 ? 0 : cx >= R ? R - 1 : cx; cy = cy < 0 ? 0 : cy >= R ? R - 1 : cy;
+    binOf[i] = cy * R + cx; binStart[binOf[i] + 1]++;
+  }
+  for (let b = 0; b < N; b++) binStart[b + 1] += binStart[b];
+  const fill = binStart.slice(0, N);
+  for (let i = 0; i < N; i++) binItems[fill[binOf[i]]++] = i;
 
-// Cost of putting particle p on spot t. Brightness counts much more than hue, so a
-// face can keep its own skin tone while taking on the portrait's light and shadow.
-function cost(s, p, t) {
-  const a = p * 4, b = t * 4, S = s.S, T = s.T;
-  const dr = S[a] - T[b], dg = S[a + 1] - T[b + 1], db = S[a + 2] - T[b + 2];
-  const dl = 0.299 * dr + 0.587 * dg + 0.114 * db, cr = dr - dl, cb = db - dl;
-  let c = 8 * dl * dl + cr * cr + cb * cb;
-  if (s.lambda) { const dx = s.sx[p] - s.sx[t], dy = s.sy[p] - s.sy[t]; c += s.lambda * (dx * dx + dy * dy); }
-  return c;
-}
+  // Walls and the pull toward the destination (grows with the cube of time).
+  const e = (a.age / 60) * DST_FORCE, factor = Math.min(e * e * e, 1000);
+  for (let i = 0; i < N; i++) {
+    const px = x[i], py = y[i];
+    if (px < wallSpace) ax[i] += (wallSpace - px) / wallSpace; else if (px > SIDE - wallSpace) ax[i] -= (px - (SIDE - wallSpace)) / wallSpace;
+    if (py < wallSpace) ay[i] += (wallSpace - py) / wallSpace; else if (py > SIDE - wallSpace) ay[i] -= (py - (SIDE - wallSpace)) / wallSpace;
+    const ddx = dx[i] - px, ddy = dy[i] - py, dist = Math.sqrt(ddx * ddx + ddy * ddy);
+    ax[i] += ddx * dist * factor / SIDE; ay[i] += ddy * dist * factor / SIDE;
+  }
 
-function optimize(s, ms) {
-  if (s.done) return;
-  if (s.ordDirty) sortTargets(s);
-  const { N, W, H, assign, home, tOrd } = s;
-  const win = Math.max(64, N >> 5), R = Math.max(3, Math.round(W * 0.12));
-  const t0 = performance.now(); let tries = 0, acc = 0;
-  while (performance.now() - t0 < ms) {
-    for (let n = 0; n < 20000; n++) {
-      let i, j; const mode = n % 3;
-      if (mode === 0) { // spots of similar target brightness
-        const k = (Math.random() * N) | 0, m = k + (((Math.random() * 2 - 1) * win) | 0);
-        if (m < 0 || m >= N || m === k) continue;
-        i = tOrd[k]; j = tOrd[m];
-      } else if (mode === 1) { // spots close together
-        i = (Math.random() * N) | 0;
-        const x = i % W + (((Math.random() * 2 - 1) * R) | 0), y = ((i / W) | 0) + (((Math.random() * 2 - 1) * R) | 0);
-        if (x < 0 || x >= W || y < 0 || y >= H) continue;
-        j = y * W + x; if (j === i) continue;
-      } else { // any two spots
-        i = (Math.random() * N) | 0; j = (Math.random() * N) | 0; if (i === j) continue;
-      }
-      const a = assign[i], b = assign[j];
-      if (cost(s, b, i) + cost(s, a, j) < cost(s, a, i) + cost(s, b, j)) {
-        assign[i] = b; assign[j] = a; home[b] = i; home[a] = j; acc++;
+  // Neighbours: keep personal space, stick together, and match velocity.
+  for (let i = 0; i < N; i++) {
+    const px = x[i], py = y[i], col = (px / ps) | 0, row = (py / ps) | 0;
+    let avx = 0, avy = 0, cnt = 0;
+    for (let oy = -1; oy <= 1; oy++) {
+      const r = row + oy; if (r < 0 || r >= R) continue;
+      for (let ox = -1; ox <= 1; ox++) {
+        const c = col + ox; if (c < 0 || c >= R) continue;
+        const bin = r * R + c;
+        for (let k = binStart[bin], end = binStart[bin + 1]; k < end; k++) {
+          const o = binItems[k]; if (o === i) continue;
+          const ddx = x[o] - px, ddy = y[o] - py, dist = Math.sqrt(ddx * ddx + ddy * ddy);
+          if (dist < 1e-6) { ax[i] += (Math.random() - 0.5) * 0.1; ay[i] += (Math.random() - 0.5) * 0.1; continue; }
+          const w = (1 / dist) * (space - dist) / space;
+          if (dist < space) { ax[i] -= ddx * w; ay[i] -= ddy * w; }
+          ax[i] += ddx * w * 0.8; ay[i] += ddy * w * 0.8;
+          const wp = w > 0 ? w : 0;
+          avx += vx[o] * wp; avy += vy[o] * wp; cnt += wp;
+        }
       }
     }
-    tries += 20000;
+    if (cnt > 0) { ax[i] += (avx / cnt - vx[i]) * ALIGNMENT; ay[i] += (avy / cnt - vy[i]) * ALIGNMENT; }
   }
-  s.tries += tries; s.accepted += acc;
-  // Stop once swaps have practically stopped helping.
-  if (acc < tries * 0.0004) { if (++s.quiet > 40) s.done = true; } else s.quiet = 0;
+
+  let energy = 0;
+  for (let i = 0; i < N; i++) {
+    vx[i] = (vx[i] + ax[i]) * 0.97; vy[i] = (vy[i] + ay[i]) * 0.97; ax[i] = 0; ay[i] = 0;
+    const mx = vx[i] > MAX_VELOCITY ? MAX_VELOCITY : vx[i] < -MAX_VELOCITY ? -MAX_VELOCITY : vx[i];
+    const my = vy[i] > MAX_VELOCITY ? MAX_VELOCITY : vy[i] < -MAX_VELOCITY ? -MAX_VELOCITY : vy[i];
+    x[i] += mx; y[i] += my;
+  }
+  const snap = a.age > SNAP_START ? Math.min(1, (a.age - SNAP_START) / SNAP_LEN) : 0;
+  for (let i = 0; i < N; i++) {
+    if (snap) { const k = snap * snap * 0.5; x[i] += (dx[i] - x[i]) * k; y[i] += (dy[i] - y[i]) * k; if (snap === 1) { vx[i] = vy[i] = 0; } }
+    energy += Math.abs(dx[i] - x[i]) + Math.abs(dy[i] - y[i]);
+  }
+  a.age++;
+  return energy / N / ps; // average distance from destination, in cells
 }
 
-function wake(s) { s.done = false; s.quiet = 0; s.moving = true; if (!s.raf) s.raf = requestAnimationFrame(t => frame(s)); }
-
-function physics(s) {
-  const { N, W, home, px, py, vx, vy, stiff } = s; let energy = 0;
-  for (let p = 0; p < N; p++) {
-    const t = home[p], tx = t % W, ty = (t / W) | 0;
-    let ax = (tx - px[p]) * stiff[p], ay = (ty - py[p]) * stiff[p];
-    vx[p] = (vx[p] + ax) * 0.88; vy[p] = (vy[p] + ay) * 0.88;
-    px[p] += vx[p]; py[p] += vy[p];
-    energy += Math.abs(vx[p]) + Math.abs(vy[p]) + Math.abs(tx - px[p]) + Math.abs(ty - py[p]);
-  }
-  return energy / N;
-}
-
-// Jump flooding: every render cell ends up owned by (approximately) the nearest particle.
-function render(s) {
-  const { N, F, RW, RH, px, py, col, buf } = s; let own = s.own, own2 = s.own2;
+// Voronoi via jump flooding: each output pixel takes the colour of the nearest cell.
+function render(a) {
+  const { N, RW, x, y, col, buf } = a, k = RW / SIDE;
+  let own = a.own, own2 = a.own2;
   own.fill(-1);
-  for (let p = 0; p < N; p++) {
-    const x = ((px[p] + 0.5) * F) | 0, y = ((py[p] + 0.5) * F) | 0;
-    if (x >= 0 && x < RW && y >= 0 && y < RH) own[y * RW + x] = p;
+  for (let i = 0; i < N; i++) {
+    const px = (x[i] * k) | 0, py = (y[i] * k) | 0;
+    if (px >= 0 && px < RW && py >= 0 && py < RW) own[py * RW + px] = i;
   }
-  for (let step = 4; step >= 1; step >>= 1) {
-    for (let y = 0; y < RH; y++) {
-      const cy = (y + 0.5) / F - 0.5;
-      for (let x = 0; x < RW; x++) {
-        const cx = (x + 0.5) / F - 0.5;
-        let best = own[y * RW + x], bd = 1e9;
-        if (best >= 0) { const dx = px[best] - cx, dy = py[best] - cy; bd = dx * dx + dy * dy; }
-        for (let oy = -step; oy <= step; oy += step) {
-          const yy = y + oy; if (yy < 0 || yy >= RH) continue;
-          for (let ox = -step; ox <= step; ox += step) {
+  for (let stepSize = 8; stepSize >= 1; stepSize >>= 1) {
+    for (let py = 0; py < RW; py++) {
+      const cy = (py + 0.5) / k;
+      for (let px = 0; px < RW; px++) {
+        const cx = (px + 0.5) / k, idx = py * RW + px;
+        let best = own[idx], bd = Infinity;
+        if (best >= 0) { const ex = x[best] - cx, ey = y[best] - cy; bd = ex * ex + ey * ey; }
+        for (let oy = -stepSize; oy <= stepSize; oy += stepSize) {
+          const yy = py + oy; if (yy < 0 || yy >= RW) continue;
+          for (let ox = -stepSize; ox <= stepSize; ox += stepSize) {
             if (!ox && !oy) continue;
-            const xx = x + ox; if (xx < 0 || xx >= RW) continue;
+            const xx = px + ox; if (xx < 0 || xx >= RW) continue;
             const q = own[yy * RW + xx]; if (q < 0 || q === best) continue;
-            const dx = px[q] - cx, dy = py[q] - cy, d = dx * dx + dy * dy;
+            const ex = x[q] - cx, ey = y[q] - cy, d = ex * ex + ey * ey;
             if (d < bd) { bd = d; best = q; }
           }
         }
-        own2[y * RW + x] = best;
+        own2[idx] = best;
       }
     }
     const t = own; own = own2; own2 = t;
   }
-  s.own = own; s.own2 = own2;
-  for (let i = 0; i < RW * RH; i++) { const q = own[i]; buf[i] = q < 0 ? 0xffffffff : col[q]; }
-  s.g.putImageData(s.img, 0, 0);
+  a.own = own; a.own2 = own2;
+  for (let i = 0; i < RW * RW; i++) { const q = own[i]; buf[i] = q < 0 ? 0xff000000 : col[q]; }
+  a.g.putImageData(a.img, 0, 0);
 }
 
-function frame(s) {
-  s.raf = 0;
-  if (s !== sim) return;
-  const holding = performance.now() < s.holdUntil;
-  if (!holding) optimize(s, 18);
-  const e = physics(s);
-  render(s);
-  s.moving = e > 0.01;
-  if (drawMode) status.textContent = 'Çizim modu: sonuç ekranına çiz, pikseller çizimine akar.';
-  else if (!s.done) status.textContent = 'Pikseller yer değiştiriyor…';
-  else status.textContent = s.moving ? 'Pikseller yerine oturuyor…' : 'Bitti.';
-  if (!s.done || s.moving || holding) s.raf = requestAnimationFrame(() => frame(s));
-  else ['replay', 'dl'].forEach(id => $(id).disabled = false);
-}
+function stopAnim() { if (anim) { cancelAnimationFrame(anim.raf); anim = null; } }
 
-let starting = 0;
-async function start() {
-  if (!sourceImg || !targetImg) return;
-  const run = ++starting;
-  if (sim) { cancelAnimationFrame(sim.raf); sim.raf = 0; sim = null; }
-  $('go').disabled = true;
-  const W = +$('res').value, H = Math.round(W * targetImg.height / targetImg.width);
-  const src = await sourcePixels(W, H);
-  $('go').disabled = false;
-  if (run !== starting) return;
-  if (!src.face) { status.textContent = 'Fotoğrafta yüz bulunamadı, yüz hizalaması olmadan dönüştürülüyor.'; await new Promise(r => setTimeout(r, 1200)); }
-  sim = createSim(W, src.pixels);
-  sim.holdUntil = performance.now() + 700; // show the original photo first
-  ['replay', 'draw', 'dl'].forEach(id => $(id).disabled = false);
-  wake(sim);
+function play(reverse) {
+  if (!result) return;
+  stopAnim();
+  const a = anim = createAnim(reverse);
+  let last = performance.now(), carry = 0, d = Infinity;
+  const frame = now => {
+    if (anim !== a) return;
+    // Advance the simulation by real time, at most 3 steps per frame.
+    carry += Math.min(3, (now - last) * STEPS_PER_SECOND / 1000); last = now;
+    while (carry >= 1) { d = step(a); carry--; }
+    render(a);
+    if (d > 0.001 && a.age < SNAP_START + SNAP_LEN + 60) a.raf = requestAnimationFrame(frame);
+  };
+  render(a);
+  a.raf = requestAnimationFrame(frame);
 }
-
-// Replay: put every particle back where it started and let it flow again.
-function replay() {
-  const s = sim; if (!s) return;
-  for (let p = 0; p < s.N; p++) { s.px[p] = s.sx[p]; s.py[p] = s.sy[p]; s.vx[p] = s.vy[p] = 0; }
-  s.holdUntil = performance.now() + 500; wake(s);
-}
-
-$('go').onclick = start;
-$('replay').onclick = replay;
-$('res').onchange = () => { if (sim) start(); };
-$('keep').oninput = e => {
-  $('keepv').textContent = e.target.value;
-  if (sim) { sim.lambda = keepToLambda(sim.W); wake(sim); }
-};
-
-// --- Draw mode -------------------------------------------------------------
-$('draw').onclick = () => {
-  drawMode = !drawMode;
-  $('draw').classList.toggle('on', drawMode);
-  $('drawbar').classList.toggle('show', drawMode);
-  out.classList.toggle('drawing', drawMode);
-  if (sim) wake(sim);
-};
-function fillTarget(src) {
-  if (!sim) return;
-  if (src) sim.T.set(src); else sim.T.fill(255);
-  sim.ordDirty = true; wake(sim);
-}
-$('clear').onclick = () => fillTarget(null);
-$('portrait').onclick = () => fillTarget(sim && sim.portrait);
-
-let painting = false, last = null, sortTimer = 0;
-function paintAt(e) {
-  const s = sim, r = out.getBoundingClientRect();
-  // The canvas keeps its aspect ratio inside the frame (object-fit: contain).
-  const scale = Math.min(r.width / out.width, r.height / out.height);
-  const ox = r.left + (r.width - out.width * scale) / 2, oy = r.top + (r.height - out.height * scale) / 2;
-  const x = (e.clientX - ox) / scale / s.F, y = (e.clientY - oy) / scale / s.F;
-  const hex = $('color').value, cr = parseInt(hex.slice(1, 3), 16), cg = parseInt(hex.slice(3, 5), 16), cb = parseInt(hex.slice(5, 7), 16);
-  const rad = +$('brush').value * s.W / 144;
-  const from = last || { x, y }, steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (rad / 2 + 0.5)));
-  for (let k = 1; k <= steps; k++) {
-    const cx = from.x + (x - from.x) * k / steps, cy = from.y + (y - from.y) * k / steps;
-    for (let yy = Math.max(0, Math.floor(cy - rad)); yy <= Math.min(s.H - 1, Math.ceil(cy + rad)); yy++)
-      for (let xx = Math.max(0, Math.floor(cx - rad)); xx <= Math.min(s.W - 1, Math.ceil(cx + rad)); xx++)
-        if ((xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad) { const i = (yy * s.W + xx) * 4; s.T[i] = cr; s.T[i + 1] = cg; s.T[i + 2] = cb; }
-  }
-  last = { x, y };
-  clearTimeout(sortTimer); sortTimer = setTimeout(() => { if (sim) sim.ordDirty = true; }, 150);
-  wake(s);
-}
-out.addEventListener('pointerdown', e => {
-  if (!drawMode || !sim) return;
-  painting = true; last = null; out.setPointerCapture(e.pointerId); paintAt(e);
-});
-out.addEventListener('pointermove', e => { if (painting) paintAt(e); });
-out.addEventListener('pointerup', () => { painting = false; last = null; if (sim) sim.ordDirty = true; });
+$('play').onclick = () => play(false);
+$('reverse').onclick = () => play(true);
 
 $('dl').onclick = () => {
-  const scale = Math.max(1, Math.round(1024 / out.width));
-  const c = document.createElement('canvas'); c.width = out.width * scale; c.height = out.height * scale;
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(out, 0, 0, c.width, c.height);
+  const c = document.createElement('canvas'), size = Math.max(out.width, 1024);
+  c.width = c.height = size;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = out.classList.contains('pix') ? false : true;
+  g.drawImage(out, 0, 0, size, size);
   const a = document.createElement('a'); a.download = 'imamoglufication.png'; a.href = c.toDataURL('image/png'); a.click();
 };
 </script>
